@@ -33,16 +33,23 @@ class Store extends Model
         'is_active' => 'boolean',
     ];
 
-    /**
-     * Hitung harga final produk berdasarkan persentase handling fee cabang
+/**
+     * Hitung harga final produk di cabang.
+     * Jika $storeStock tersedia dan punya harga khusus, gunakan harga tersebut.
      */
-    public function calculateProductPrice(float $basePrice): float
+    public function calculateProductPrice(float $basePrice, ?StoreStock $storeStock = null): float
     {
-        if ($this->service_handling_percentage <= 0) {
-            return $basePrice;
+        $resolvedPrice = ($storeStock !== null && $storeStock->price !== null)
+            ? (float) $storeStock->price
+            : $basePrice;
+
+        $handlingPct = (float) ($this->service_handling_percentage ?? 0);
+
+        if ($handlingPct <= 0) {
+            return $resolvedPrice;
         }
 
-        return $basePrice + ($basePrice * ($this->service_handling_percentage / 100));
+        return $resolvedPrice + ($resolvedPrice * ($handlingPct / 100));
     }
 
     /**

@@ -83,4 +83,20 @@ class Product extends Model
             $product->slug = Str::slug($product->name);
         });
     }
+
+    /**
+     * Ambil harga jual produk untuk toko tertentu (fallback ke harga master product).
+     */
+    public function priceForStore(string $storeId): float
+    {
+        $storeStock = $this->relationLoaded('storeStocks')
+            ? $this->storeStocks->firstWhere('store_id', $storeId)
+            : $this->storeStocks()->where('store_id', $storeId)->first();
+
+        if ($storeStock && $storeStock->price !== null) {
+            return (float) $storeStock->price;
+        }
+
+        return (float) ($this->price ?? 0);
+    }
 }
