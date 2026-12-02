@@ -2,22 +2,21 @@
 
 namespace App\Filament\Admin\Resources\Payments;
 
+use App\Enums\NavigationGroup;
 use App\Filament\Admin\Resources\Payments\Pages\CreatePayment;
 use App\Filament\Admin\Resources\Payments\Pages\EditPayment;
 use App\Filament\Admin\Resources\Payments\Pages\ListPayments;
+use App\Filament\Admin\Resources\Payments\Pages\ViewPayment;
 use App\Filament\Admin\Resources\Payments\Schemas\PaymentForm;
 use App\Filament\Admin\Resources\Payments\Tables\PaymentsTable;
 use App\Models\Payment;
-use BackedEnum;
+use App\Models\User;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use App\Enums\NavigationGroup;
-use App\Filament\Admin\Resources\Payments\Pages\ViewPayment;
-use UnitEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
 
 class PaymentResource extends Resource
 {
@@ -31,11 +30,14 @@ class PaymentResource extends Resource
                 <circle cx="12" cy="24" r="8" fill="#9ca3af" />
             </svg>
         ');
-    }    protected static UnitEnum|string|null $navigationGroup = NavigationGroup::OrderFulfillment;
+    }
+
+    protected static UnitEnum|string|null $navigationGroup = NavigationGroup::OrderFulfillment;
     protected static ?string $navigationLabel = 'Payments';
     protected static ?int $navigationSort = 3;
     protected static ?string $recordTitleAttribute = 'id';
-/**
+
+    /**
      * Scope Eloquent Query berdasarkan Role User
      */
     public static function getEloquentQuery(): Builder
@@ -54,13 +56,10 @@ class PaymentResource extends Resource
             return $query;
         }
 
-        // Admin Cabang: Hanya pembayaran dari tokonya sendiri
+        // Admin Cabang: Filter berdasarkan store_id pada relasi order
         if ($user->isAdmin() && $user->store_id) {
-            return $query->where(function (Builder $q) use ($user) {
-                $q->where('store_id', $user->store_id)
-                  ->orWhereHas('order', function (Builder $orderQuery) use ($user) {
-                      $orderQuery->where('store_id', $user->store_id);
-                  });
+            return $query->whereHas('order', function (Builder $orderQuery) use ($user) {
+                $orderQuery->where('store_id', $user->store_id);
             });
         }
 
@@ -101,12 +100,12 @@ class PaymentResource extends Resource
         }
 
         if ($user->isAdmin() && $user->store_id) {
-            $paymentStoreId = $record->store_id ?? $record->order?->store_id;
-            return $paymentStoreId === $user->store_id;
+            return $record->order?->store_id === $user->store_id;
         }
 
         return false;
     }
+
     public static function form(Schema $schema): Schema
     {
         return PaymentForm::configure($schema);
@@ -119,9 +118,7 @@ class PaymentResource extends Resource
 
     public static function getRelations(): array
     {
-        return [
-            //
-        ];
+        return [];
     }
 
     public static function getPages(): array
@@ -133,7 +130,7 @@ class PaymentResource extends Resource
             'edit' => EditPayment::route('/{record}/edit'),
         ];
     }
-    
+
     public static function canCreate(): bool
     {
         return false;

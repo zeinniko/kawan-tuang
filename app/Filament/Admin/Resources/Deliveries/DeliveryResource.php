@@ -2,21 +2,20 @@
 
 namespace App\Filament\Admin\Resources\Deliveries;
 
+use App\Enums\NavigationGroup;
 use App\Filament\Admin\Resources\Deliveries\Pages\CreateDelivery;
 use App\Filament\Admin\Resources\Deliveries\Pages\EditDelivery;
 use App\Filament\Admin\Resources\Deliveries\Pages\ListDeliveries;
 use App\Filament\Admin\Resources\Deliveries\Schemas\DeliveryForm;
 use App\Filament\Admin\Resources\Deliveries\Tables\DeliveriesTable;
 use App\Models\Delivery;
-use BackedEnum;
+use App\Models\User;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
-use App\Enums\NavigationGroup;
-use UnitEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use UnitEnum;
 
 class DeliveryResource extends Resource
 {
@@ -31,10 +30,12 @@ class DeliveryResource extends Resource
             </svg>
         ');
     }
+
     protected static UnitEnum|string|null $navigationGroup = NavigationGroup::OrderFulfillment;
     protected static ?string $navigationLabel = 'Deliveries';
     protected static ?int $navigationSort = 2;
     protected static ?string $recordTitleAttribute = 'id';
+
     /**
      * Scope Eloquent Query berdasarkan Role User
      */
@@ -54,22 +55,16 @@ class DeliveryResource extends Resource
             return $query;
         }
 
-        // Admin Cabang & Warehouse Staff: Hanya pengiriman dari tokonya sendiri
+        // Admin Cabang & Warehouse Staff: Filter berdasarkan store_id pada relasi order
         if (($user->isAdmin() || $user->isWarehouseStaff()) && $user->store_id) {
-            return $query->where(function (Builder $q) use ($user) {
-                $q->where('store_id', $user->store_id)
-                    ->orWhereHas('order', function (Builder $orderQuery) use ($user) {
-                        $orderQuery->where('store_id', $user->store_id);
-                    });
+            return $query->whereHas('order', function (Builder $orderQuery) use ($user) {
+                $orderQuery->where('store_id', $user->store_id);
             });
         }
 
         return $query->whereRaw('1 = 0');
     }
 
-    /**
-     * Otorisasi Menampilkan Menu & Halaman List Deliveries
-     */
     public static function canViewAny(): bool
     {
         /** @var User|null $user */
@@ -79,13 +74,9 @@ class DeliveryResource extends Resource
             return false;
         }
 
-        // Superadmin, Admin Cabang, dan Warehouse Staff diizinkan melihat Deliveries
         return $user->isSuperAdmin() || $user->isAdmin() || $user->isWarehouseStaff();
     }
 
-    /**
-     * Otorisasi Menampilkan Detail Record Delivery
-     */
     public static function canView(Model $record): bool
     {
         /** @var User|null $user */
@@ -100,16 +91,12 @@ class DeliveryResource extends Resource
         }
 
         if (($user->isAdmin() || $user->isWarehouseStaff()) && $user->store_id) {
-            $deliveryStoreId = $record->store_id ?? $record->order?->store_id;
-            return $deliveryStoreId === $user->store_id;
+            return $record->order?->store_id === $user->store_id;
         }
 
         return false;
     }
 
-    /**
-     * Otorisasi Mengedit Delivery (misal: memperbarui nomor resi / status pengiriman)
-     */
     public static function canEdit(Model $record): bool
     {
         /** @var User|null $user */
@@ -124,12 +111,12 @@ class DeliveryResource extends Resource
         }
 
         if (($user->isAdmin() || $user->isWarehouseStaff()) && $user->store_id) {
-            $deliveryStoreId = $record->store_id ?? $record->order?->store_id;
-            return $deliveryStoreId === $user->store_id;
+            return $record->order?->store_id === $user->store_id;
         }
 
         return false;
     }
+
     public static function form(Schema $schema): Schema
     {
         return DeliveryForm::configure($schema);
@@ -142,9 +129,7 @@ class DeliveryResource extends Resource
 
     public static function getRelations(): array
     {
-        return [
-            //
-        ];
+        return [];
     }
 
     public static function getPages(): array
@@ -155,12 +140,12 @@ class DeliveryResource extends Resource
             'edit' => EditDelivery::route('/{record}/edit'),
         ];
     }
+
     public static function canDelete(Model $record): bool
     {
         /** @var User|null $user */
         $user = auth()->user();
 
-        // Hanya Superadmin yang diizinkan menghapus data pengiriman
         return $user?->isSuperAdmin() ?? false;
     }
 }
